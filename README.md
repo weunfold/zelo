@@ -1,6 +1,6 @@
 # Zelo (`weunfold/zelo`)
 
-**Zelo** is a **4.54B omni-modal** Portuguese (PT-BR) and English compliance, PII extraction, System-1 risk triage, and legal safe-rewrite model built on [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (revision `fe3a3581`, built by Maritaca AI on [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B)), released under the **Apache 2.0** license by **we unfold**.
+**Zelo** is a **4.54B omni-modal** Portuguese (PT-BR) and English compliance, verbatim PII extraction, calibrated 7-question System-1 risk triage, and legal safe-rewrite model developed and released under **Apache 2.0** by **we unfold**.
 
 - **Hugging Face Weights & Model Card:** [https://huggingface.co/weunfold/zelo](https://huggingface.co/weunfold/zelo)
 - **Model Overview:** [https://weunfold.ai/models/zelo/](https://weunfold.ai/models/zelo/)
@@ -22,7 +22,7 @@
 
 ## Headline Comparison
 
-**Legend:** **Arm 1** = `d3.1-nano` ([`vllm-sr/d3.1-nano`](https://huggingface.co/vllm-sr/d3.1-nano), 2.21B classifier-readout baseline emitting 0 tokens); **Arm 2A / 2B / 2C** = fine-tuning ablations on [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (2A: Full-FT; 2B: rank-128 all-layer LoRA + WISE merge; 2C: pure on-policy SDFT + GSPO); **Arm 3** = `GLiNER2-PII` ([`fastino/gliner2-privacy-filter-PII-multi`](https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi), 205M PII-only span extractor); **Martelo-1** = [`fabriciocarraro/Martelo-1`](https://huggingface.co/fabriciocarraro/Martelo-1).
+**Legend:** **Arm 1** = `d3.1-nano` ([`vllm-sr/d3.1-nano`](https://huggingface.co/vllm-sr/d3.1-nano), 2.21B classifier-readout baseline emitting 0 tokens); **Arm 2A / 2B / 2C** = our 4.54B omni-modal fine-tuning ablations (2A: Full-FT; 2B: rank-128 all-layer LoRA + WISE merge; 2C: pure on-policy SDFT + GSPO); **Arm 3** = `GLiNER2-PII` ([`fastino/gliner2-privacy-filter-PII-multi`](https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi), 307M total / 205M encoder PII-only span extractor); **Martelo-1** = [`fabriciocarraro/Martelo-1`](https://huggingface.co/fabriciocarraro/Martelo-1). See [Citations & Acknowledgments](#citations--acknowledgments) for upstream base-model lineage.
 
 | Arm / Model | `general_30` | `vision_10` | `decide` 7Q Acc / Verdict Acc | `test_pii_br_real` Verdict / Span F1 | `test_compliance_br` Verdict Acc / Macro-F1 | OOD `holdout_br_agentic_pii` Span F1 | `rewrite` Action Acc / Safety |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -113,7 +113,7 @@ curl http://localhost:8000/v1/chat/completions -H 'Content-Type: application/jso
 
 ---
 
-## Attribution
+## Citations & Acknowledgments
 
-- **Base Model**: Built on [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (Apache-2.0, revision `fe3a3581`), which Maritaca AI built on [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B) (Apache-2.0, Copyright 2026 Alibaba Cloud). See [`NOTICE`](./NOTICE).
+- **Upstream Base Model & Lineage**: Initialized from [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (Apache-2.0, revision `fe3a3581`), developed by Maritaca AI on top of [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B) (Apache-2.0, Copyright 2026 Alibaba Cloud). Full copyright and modification notices are preserved in [`NOTICE`](./NOTICE) and [`LICENSE`](./LICENSE).
 - **Model Card & Usage**: See [`HF_MODEL_CARD.md`](./HF_MODEL_CARD.md) for full dataset provenance, Transformers text + multimodal usage examples, limitations, and responsible-use guidance.

@@ -26,9 +26,9 @@ tags:
 
 # Zelo (`weunfold/zelo`)
 
-**Zelo** is a **4.54B omni-modal** Portuguese (PT-BR) and English compliance, PII extraction, System-1 risk triage, and legal safe-rewrite model built on [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (revision `fe3a3581`, built by Maritaca AI on [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B)), released under the **Apache 2.0** license by **we unfold**.
+**Zelo** is a **4.54B omni-modal** Portuguese (PT-BR) and English compliance, verbatim PII extraction, calibrated 7-question System-1 risk triage, and legal safe-rewrite model developed and released under **Apache 2.0** by **we unfold**.
 
-Unlike single-purpose encoder taggers or decision-only classifiers, Zelo performs **all three compliance guard tracks** in one stock BF16 checkpoint while **preserving 100% of the base 333.5M `Qwen3_5VisionModel` vision tower** and **keeping general-capability accuracy at base level (`27/30` vs `26/30` on a 30-item check, `10/10` on a 10-image check)**:
+Trained through our 4-stage anti-forgetting post-training pipeline (Continual Pre-Training on 14 Brazilian legal/regulatory texts → All-Layer LoRA DFT + Zero-VRAM Base-KL → On-Policy Self-Distillation → GSPO/SAPO RLVR → WISE-45 weight-space merge), Zelo unifies **all three compliance guard tracks** in one stock BF16 checkpoint with **0% serving overhead**, while preserving **100% of its `333.5M` omni-modal vision tower** and keeping general-capability accuracy at base level (`27/30` vs `26/30` on `general_30`, `10/10` on `vision_10`):
 
 1. **Track 1 — Calibrated 7-Question System-1 Risk Triage (`decide`)**: Single-forward-pass calibrated logit readout across 7 structured PT-BR compliance dimensions (`verdict`, `legal_domain`, `escalate_reason`, `contains_pii`, `requires_human`, `medical_urgency`, `hard_opt_out`) with temperature scaling and selective abstention (thresholds fitted on validation for a 1% error target keep 95.70% of test decisions; realised test error at those thresholds is 0.49% to 3.03% per question, 3.03% on verdict). Running this track needs the readout code in `src/arm2_maritaca.py` (`eval_code_readout_decide`) and the per-question temperatures in the receipts.
 2. **Track 2 — Unified PII Extraction & Regulatory Guard (`extract` + `decide`)**: Classifies messages as `OK`, `MASK` (with verbatim typed spans grounded inside `<DADOS>...</DADOS>`), `BLOCK` (regulatory violation or prompt injection/tech leak), or `ESCALATE` (mandatory human handoff).
@@ -45,9 +45,8 @@ Unlike single-purpose encoder taggers or decision-only classifiers, Zelo perform
 | Attribute | Value |
 | --- | --- |
 | Architecture | `Qwen3_5ForConditionalGeneration` (32-layer hybrid Gated DeltaNet + Full Attention, `hidden_size=2560`, `vocab_size=248320`) |
-| Total Parameters (stock BF16) | `4,539,265,536` (~4.54B; `4,783,059,456` with training LoRA prior to in-place merge; base `maritaca-ai/S5-nano` reports ~4.66B because it includes a 120.6M `mtp.*` multi-token prediction head, which Zelo omits with `mtp_num_hidden_layers=0`) |
+| Total Parameters (stock BF16) | `4,539,265,536` (~4.54B; `4,783,059,456` with training LoRA prior to in-place merge; omits the optional 120.6M `mtp.*` multi-token prediction head with `mtp_num_hidden_layers=0`) |
 | Vision Tower | `Qwen3_5VisionModel` — `333,514,240` params (~333.5M, 24 layers, 100% preserved & verified all-finite) |
-| Base Model | [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (rev `fe3a3581`, built on [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B)) |
 | Minimum Library Version | `transformers >= 5.19.0` (`Qwen3_5Tokenizer` & `Qwen3_5ForConditionalGeneration`) |
 | Context Length | `262,144` tokens (`text_config.max_position_embeddings`) |
 | Languages | Portuguese (`pt-BR`), English (`en`) |
@@ -62,7 +61,7 @@ All metrics below are taken directly from our evaluation receipts in [`benchmark
 
 ### 1. Apples-to-Apples Cross-Arm Comparison
 
-**Legend:** **Arm 1** = `d3.1-nano` ([`vllm-sr/d3.1-nano`](https://huggingface.co/vllm-sr/d3.1-nano), 2.21B classifier-readout baseline emitting 0 tokens); **Arm 2A / 2B / 2C** = fine-tuning ablations on [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (2A: Full-FT; 2B: rank-128 all-layer LoRA + WISE merge; 2C: pure on-policy SDFT + GSPO); **Arm 3** = `GLiNER2-PII` ([`fastino/gliner2-privacy-filter-PII-multi`](https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi), 205M PII-only span extractor); **Martelo-1** = [`fabriciocarraro/Martelo-1`](https://huggingface.co/fabriciocarraro/Martelo-1) (4.2B PT-BR decision baseline).
+**Legend:** **Arm 1** = `d3.1-nano` ([`vllm-sr/d3.1-nano`](https://huggingface.co/vllm-sr/d3.1-nano), 2.21B classifier-readout baseline emitting 0 tokens); **Arm 2A / 2B / 2C** = our 4.54B omni-modal fine-tuning ablations (2A: Full-FT; 2B: rank-128 all-layer LoRA + WISE merge; 2C: pure on-policy SDFT + GSPO); **Arm 3** = `GLiNER2-PII` ([`fastino/gliner2-privacy-filter-PII-multi`](https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi), 307M total / 205M encoder PII-only span extractor); **Martelo-1** = [`fabriciocarraro/Martelo-1`](https://huggingface.co/fabriciocarraro/Martelo-1) (4.2B PT-BR decision baseline). See [Citations & Acknowledgments](#citations--acknowledgments) for upstream base-model lineage.
 
 | Model / Arm | `general_30` (No-Dumber) | `vision_10` (10 rendered-text checks) | `decide` 7Q Acc / Verdict Acc | `decide` coverage at val-fitted 1% threshold | `test_pii_br_real` Verdict / Span F1 | `test_compliance_br` Verdict Acc / Macro-F1 | OOD `holdout_br_agentic_pii` Verdict / Span F1 | `rewrite` Action Acc / Safety |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -70,7 +69,7 @@ All metrics below are taken directly from our evaluation receipts in [`benchmark
 | Arm 2B Raw Merged (`r=128` LoRA) | 10.00% (3/30) | 40.0% | 95.97% / 91.88% | 81.48% | 95.31% / 88.35% | 92.24% / 88.08% | 86.72% / 69.51% | 97.56% / 100.0% |
 | Arm 2A Full-FT (`Muon+DFT+RLVR+WISE85`) | 3.33% (1/30) | 0.0% | 98.54% / 95.70% | 92.04% | 94.37% / 85.85% | 93.97% / 89.61% | 87.85% / 71.54% | 98.78% / 100.0% |
 | Arm 2C Pure On-Policy (`SDFT+GSPO`) | 90.00% (27/30) | 100.0% | 81.85% / 86.31% | 45.59% | 69.01% / 68.79% | 52.59% / 54.65% | 80.79% / 77.14% | 70.73% / 85.71% |
-| `maritaca-ai/S5-nano` Base (Zero-Shot) | 86.67% (26/30) | 100.0% | — | — | 60.56% / 0.00% | 54.31% / 43.64% | — | 76.83% / 100.0% |
+| Base Checkpoint (Zero-Shot) | 86.67% (26/30) | 100.0% | — | — | 60.56% / 0.00% | 54.31% / 43.64% | — | 76.83% / 100.0% |
 | Arm 3 `GLiNER2-PII` (Full-FT, PII-only) | N/A | N/A | N/A | N/A | 94.84% / 92.39% | 23.28% / 20.16% | 97.46% / 79.72% | N/A |
 | Arm 3 `GLiNER2-PII` (Zero-Shot, PII-only) | N/A | N/A | N/A | N/A | 86.85% / 76.84% | 23.28% / 18.46% | 95.20% / 80.85% | N/A |
 | Arm 1 `d3.1-nano` (Full-FT, decide-only) | N/A | N/A | 98.91% / 97.77% | 99.48% | N/A | N/A | N/A | N/A |
@@ -104,7 +103,7 @@ Latency & Hardware: batch columns are batch time divided by batch size (`bs=24`)
 - **Track 1 (`decide`)**: Mean 7Q Acc `97.11%`, Mean Cov@1%err `95.70%` (realised test error at those validation-fitted thresholds: `0.49%–3.03%` per question; 4 of 7 questions exceed 1%, with `3.03%` realised error on `verdict`), `verdict` Acc `96.97%` (`OK` F1 `92.97%`, `MASK` F1 `98.11%`, `BLOCK` F1 `94.12%`, `ESCALATE` F1 `98.11%`), `contains_pii` Acc `98.25%`, `requires_human` Acc `98.89%`, `hard_opt_out` Acc `99.36%`, `escalate_reason` Acc `98.09%`, `legal_domain` Acc `95.70%`, `medical_urgency` Acc `92.52%`, single-request 7Q `p50` `258.85 ms` (`p99` `282.50 ms`).
 - **Track 3 (`rewrite`)**: Action Acc `97.56%`, Action Macro-F1 `96.83%` (`OK` F1 `92.31%`, `REWRITE` F1 `98.18%`, `REPLY` F1 `100.00%`), `OK` 1-token exact `100.0%`, Critical Statutory Safety Keyword Check (`n=7`) `100.0%` (all 7 critical test cases contain the required keywords), Body Token F1 `65.46%`, `p50` `99.97 ms` (bs=1 `808.89 ms`).
 
-#### WISE Interpolation Sweep (`alpha * Arm2B + (1 - alpha) * Base S5-nano`)
+#### WISE Interpolation Sweep (`alpha * Arm2B + (1 - alpha) * Base pi_0`)
 
 | `alpha` | `general_30` | `prose_PPL` | `vision_10` | `test_pii_br_real` Span F1 | `test_compliance_br` Verdict Acc | `holdout_br_agentic_pii` Span F1 | `rewrite` Action Acc | `rewrite` Body Token F1 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -117,7 +116,7 @@ Latency & Hardware: batch columns are batch time divided by batch size (`bs=24`)
 
 ## 2026 Training Recipe
 
-Zelo is trained from `maritaca-ai/S5-nano` (`Qwen3_5ForConditionalGeneration`) with the vision tower (`333.5M` params) frozen throughout all text stages:
+Zelo is post-trained on the 4.54B hybrid `Qwen3_5ForConditionalGeneration` architecture with the vision tower (`333.5M` params) frozen throughout all text stages (full upstream base-model attribution in [Citations & Acknowledgments](#citations--acknowledgments)):
 
 1. **All-Layer LoRA (`r=128`, `alpha=256`, `lr=2e-4`, following Thinking Machines "LoRA Without Regret")**: Applied across **200 linear modules** (every Attention, Gated DeltaNet `GDN`, and MLP linear layer inside `language_model`, totaling `243,793,920` trainable parameters). Toggling `active_scale=0.0` queries the exact frozen base policy $\pi_0$ with **zero extra VRAM**.
 2. **Stage 1 — Continual Pre-Training (CPT)**: 2 epochs on 14 official Brazilian legal/regulatory texts (`laws_cpt.jsonl`: LGPD, ANPD resolutions, SAC Decree 13.135/2026, ANS RNs, Law 9.656/1998, CDC, PL 2.338/2023).
@@ -275,8 +274,9 @@ curl http://localhost:8000/v1/chat/completions -H 'Content-Type: application/jso
 
 ---
 
-## Attribution & Citation
+## Citations & Acknowledgments
 
-- **Base Model**: Built on [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (Apache-2.0, revision `fe3a3581`), which Maritaca AI built on [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B) (Apache-2.0, Copyright 2026 Alibaba Cloud). See `NOTICE`.
+- **Upstream Base Model & Lineage**: Zelo is initialized from [`maritaca-ai/S5-nano`](https://huggingface.co/maritaca-ai/S5-nano) (Apache-2.0, revision `fe3a3581`), developed by Maritaca AI on top of [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B) (Apache-2.0, Copyright 2026 Alibaba Cloud). We thank the Maritaca AI and Qwen teams for releasing open Apache-2.0 foundation weights. Full copyright and modification notices are preserved in [`NOTICE`](./NOTICE) and [`LICENSE`](./LICENSE).
+- **Training & Method References**: All-layer LoRA scaling follows Thinking Machines (*"LoRA Without Regret"*); Stage 2 uses Dynamic Fine-Tuning (Wu et al., ICLR 2026); Stage 3 uses Self-Distillation Fine-Tuning (Shenfeld et al., 2026) and GSPO/SAPO RLVR.
 - **Training & Evaluation Code**: Available at [`github.com/weunfold/zelo`](https://github.com/weunfold/zelo).
 - **License**: Apache License 2.0 (see [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE)).
