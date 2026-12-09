@@ -1,0 +1,13 @@
+Zelo (weunfold/zelo)
+Copyright 2026 we unfold
+
+This model is a modified version of maritaca-ai/S5-nano
+(https://huggingface.co/maritaca-ai/S5-nano), Apache License 2.0,
+built by Maritaca AI on Qwen/Qwen3.5-4B, Copyright 2026 Alibaba Cloud,
+Apache License 2.0.
+
+Changes made by we unfold: the language-model weights were fine-tuned with a
+rank-128 LoRA on all 200 attention, Gated DeltaNet and MLP linear layers, the
+adapter was merged into the weights, and the result was interpolated with the
+base weights (0.45 fine-tuned + 0.55 base). The vision tower was kept frozen.
+The base repository's `mtp.*` weights are not included.
